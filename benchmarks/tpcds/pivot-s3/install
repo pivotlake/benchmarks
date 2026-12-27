@@ -1,0 +1,22 @@
+#!/bin/bash
+set -eu
+
+# pivot keeps its datastore in the bucket beside the dataset, so it writes
+# there: reading a public bucket unsigned, as the other -s3 engines can, is
+# not enough. Its server signs with the credentials in its environment (the
+# ones run-all.sh exports, a role's session token included) or, with none
+# there, the instance's role. Checked here because the driver shows install's
+# output and not start's.
+[ -z "${BENCH_S3_ANONYMOUS:-}" ] ||
+    { echo "pivot-s3 needs AWS credentials: pivot keeps its datastore in the bucket (${BENCH_S3:-}-pivot/), which it cannot write unsigned" >&2; exit 1; }
+
+if ! command -v psql >/dev/null; then
+    sudo apt-get update -y
+    sudo apt-get install -y postgresql-client
+fi
+
+# The latest release, unless PIVOT_BINARY names a pivot you built (./start
+# runs that one where it is).
+if [ -z "${PIVOT_BINARY:-}" ]; then
+    curl https://pivotlake.io | sh
+fi

@@ -7,6 +7,8 @@ engine and prints one comparison:
 - [`benchmarks/tpch/`](benchmarks/tpch): TPC-H at any scale factor (SF100 and SF1000 are the usual
   ones), on parquet files written by pivot, on local disk and in S3.
 - [`benchmarks/ssb/`](benchmarks/ssb): the Star Schema Benchmark on the same kind of data.
+- [`benchmarks/tpcds/`](benchmarks/tpcds): TPC-DS on pivot alone, on the same kind of data,
+  for a pivot built from main.
 - [`benchmarks/clickbench/`](benchmarks/clickbench): ClickBench, through ClickBench's own harness
   (our fork, which carries the pivot entries, as a submodule).
 

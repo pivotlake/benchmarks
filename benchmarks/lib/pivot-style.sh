@@ -16,6 +16,8 @@
 #   the pivot/install beside it installs pivot.
 #   PIVOT_BINARY  use this pivot instead of the latest release
 #   PIVOT_COMPACT_PARALLELISM  merges the rewrite runs at once (pivot's default, 1)
+#   PIVOT_TABLE_FORMAT  the datastore's table format, for a pivot whose default is
+#                 not Delta, whose logs name the files this script collects: delta
 
 set -eu
 
@@ -52,6 +54,7 @@ datastores:
     location: $work/catalog
     default: true
     compact_parallelism: ${PIVOT_COMPACT_PARALLELISM:-1}
+${PIVOT_TABLE_FORMAT:+    table_format: $PIVOT_TABLE_FORMAT}
 CONFIG
 "$PIVOT_BINARY" server --config "$work/config.yaml" > "$work/server.log" 2>&1 &
 server=$!
@@ -74,9 +77,11 @@ done
 # The generated tables are only read, so they need no sort key; pivot's own
 # tables keep theirs, so INSERT writes sorted rows and COMPACT FINAL settles
 # each table until no two files overlap in sort-key range.
+# (The key is WITH's sort_by up to pivot 0.1.1 and a SORTED BY clause after it.)
 sed -e 's/^CREATE TABLE /CREATE TABLE generated_/' -e "s|{source}|$work/generated|g" \
-    -e "s/, sort_by = '[^']*'//" "$create_sql" | sql -f -
-sed -e "s/with_pre_existing_parquets = '[^']*', //" "$create_sql" | sql -f -
+    -e "s/, sort_by = '[^']*'//" -e 's/ SORTED BY ([^)]*)//' "$create_sql" | sql -f -
+sed -e "s/with_pre_existing_parquets = '[^']*', //" \
+    -e "s/ WITH (with_pre_existing_parquets = '[^']*')//" "$create_sql" | sql -f -
 
 for table in "${tables[@]}"; do
     echo "$table"

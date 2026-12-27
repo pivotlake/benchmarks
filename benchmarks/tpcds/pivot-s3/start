@@ -1,0 +1,31 @@
+#!/bin/bash
+set -eu
+: "${PIVOT_HOME:=$HOME/.pivot}"
+: "${PIVOT_BINARY:=$PIVOT_HOME/cli/latest/pivot}"
+: "${PIVOT_PORT:=5432}"
+: "${BENCH_S3:?}" "${AWS_REGION:?}"
+
+./check 2>/dev/null && exit 0
+
+# The datastore (its catalog and the tables' logs) lives in the bucket beside
+# the dataset. The secret only names the bucket's region: with no keys in it,
+# the server signs as its own AWS identity, the credentials in its
+# environment or the instance's role.
+bucket="${BENCH_S3#s3://}"
+cat > config.yaml <<CONFIG
+server:
+  bind: 127.0.0.1:$PIVOT_PORT
+datastores:
+  default:
+    kind: pivot
+    location: $BENCH_S3-pivot/
+    default: true
+secrets:
+  bucket:
+    type: s3
+    scope: s3://${bucket%%/*}/
+    region: $AWS_REGION
+CONFIG
+
+nohup "$PIVOT_BINARY" server --config "$PWD/config.yaml" > server.log 2>&1 &
+echo $! > server.pid

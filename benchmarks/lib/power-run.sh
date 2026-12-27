@@ -22,6 +22,8 @@
 #
 # The queries are the suite's queries/*.sql, in name order; "{fraction}" in a
 # query becomes 0.0001 / SF (TPC-H q11's HAVING fraction).
+# BENCH_QUERIES names the ones to run ("q01 q03 q07") when an engine cannot
+# run them all yet; the score is then of that subset only.
 #
 # Environment (run-all.sh sets it):
 #   BENCH_DATA         dataset directory, one subdirectory of parquet per table
@@ -33,6 +35,7 @@
 #   BENCH_SF           its scale factor
 #   BENCH_RESTARTABLE  "yes" (default) when the engine runs a server
 #   BENCH_TIMEOUT      seconds the whole power run may take (default 3600)
+#   BENCH_QUERIES      run only these queries, space-separated (default: all)
 
 set -e
 
@@ -85,6 +88,7 @@ rm -rf "$queries_dir"
 mkdir -p "$queries_dir"
 names=()
 for file in ../queries/q*.sql; do
+    [ -z "${BENCH_QUERIES:-}" ] || [[ " $BENCH_QUERIES " == *" $(basename "$file" .sql) "* ]] || continue
     names+=("$(basename "$file" .sql)")
     sed "s/{fraction}/$fraction/" "$file" > "$queries_dir/$(basename "$file")"
 done

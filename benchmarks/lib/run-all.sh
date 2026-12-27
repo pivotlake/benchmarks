@@ -23,6 +23,7 @@
 #                  that dataset in place (default for them: s3://pivotbench/datasets)
 #   PIVOT_BINARY   run a pivot you built instead of the latest release
 #   BENCH_TIMEOUT  seconds the whole power run may take (default 3600)
+#   BENCH_QUERIES  run only these queries ("q01 q03 q07"; default: all of them)
 
 set -e
 
