@@ -45,22 +45,29 @@ pivot's join filters need.
 
 `../lib/pivot-style.sh` then rewrites them into the files pivot itself
 writes, as for TPC-H: each table is copied into a pivot table with its sort
-key and settled with `COMPACT FINAL`, so its rows are sorted by the key
-across its files (131,072-row row groups, Snappy, min/max statistics on every
-column, files of up to 1 GiB). Building a dataset takes the same pivot from
-main, and `PIVOT_TABLE_FORMAT=delta`, since main's tables are Iceberg by
-default and the script collects a table's files from its Delta log:
+key and settled with `COMPACT FINAL` (131,072-row row groups, Snappy, min/max
+statistics on every column, files of up to 1 GiB). Building a dataset takes
+the same pivot from main, and `PIVOT_TABLE_FORMAT=delta`, since main's tables
+are Iceberg by default and the script collects a table's files from its Delta
+log:
 
 ```sh
-PIVOT_BINARY=~/pivot/target/release/pivot PIVOT_TABLE_FORMAT=delta PIVOT_COMMIT=<commit> \
+PIVOT_BINARY=~/pivot/target/release/pivot PIVOT_TABLE_FORMAT=delta PIVOT_COMMIT="main <commit>" \
     ../lib/dataset.sh build . 100 s3://pivotbench/datasets/tpcds/sf100
 ```
 
-SF100 is 34 GB generated and 26 GB rewritten, 44 files; generating takes 6
-minutes and rewriting 3 on 16 cores. (pivot 0.1.1 cannot rewrite it on a
+SF100 is 34 GB generated and 26 GB rewritten, 44 files; generating and
+rewriting it take 6 minutes on 16 cores. (pivot 0.1.1 cannot rewrite it on a
 32 GB machine: its `COMPACT inventory FINAL` merges seven files of 57 million
 rows each, and was past 66 GB of memory and swap, still growing, when it was
 stopped.)
+
+Every file is sorted by the key, but main's `COMPACT FINAL` does not leave
+every table sorted across its files: at SF100, 5 of `store_sales`' 10 files
+and 4 of `catalog_sales`' 9 still overlap in their dates. They are the files
+that hold the rows whose date key is NULL (4.5% of `store_sales`; NULLs sort
+first). A range of dates still reads only its own row groups of each file,
+and the measurements below are of this layout.
 
 ## Sort order
 
@@ -140,7 +147,8 @@ hold, DuckDB keeps one), with `NULLS FIRST` spelled out in the ORDER BYs of 45.
 DuckDB's reference answers for them are in its repository
 (`extension/tpcds/dsdgen/answers/sf1`, `sf100`).
 
-pivot main (9d0e74df) runs 58 of them at SF100, in 24.5 s from a cold start:
+pivot main (9d0e74df) runs 58 of them at SF100; on a c8gn.4xlarge their
+power run takes 23.4 s on the local disk and 27.1 s over S3:
 
 ```sh
 BENCH_QUERIES="q01 q02 q03 q04 q06 q07 q11 q12 q13 q15 q19 q20 q21 q24 q25 q26 q27 q30 q31 q32 q33 q34 q37 q42 q43 q44 q45 q46 q48 q50 q52 q54 q55 q56 q58 q59 q60 q62 q64 q65 q68 q69 q71 q73 q74 q75 q78 q79 q81 q82 q83 q85 q91 q92 q93 q96 q98 q99"

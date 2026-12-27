@@ -16,8 +16,8 @@ sf="$1"
 out=$(realpath -m "$2")
 here=$(cd "$(dirname "$0")" && pwd)
 
-# Pinned, so a scale factor always yields the same files: duckdb-dsdgen 2.0.1.
-# Its own directory under ~/.duckdb, beside whichever DuckDB the duckdb
+# duckdb-dsdgen 2.0.1: pinned, so a scale factor always yields the same files,
+# in its own directory under ~/.duckdb, beside whichever DuckDB the duckdb
 # engines install.
 version=2.0.1
 duckdb="$HOME/.duckdb/cli/$version/duckdb"
