@@ -62,12 +62,21 @@ rewriting it take 6 minutes on 16 cores. (pivot 0.1.1 cannot rewrite it on a
 rows each, and was past 66 GB of memory and swap, still growing, when it was
 stopped.)
 
+SF1000 (`s3://pivotbench/datasets/tpcds/sf1000`, written by main 6e66ab85) is
+341 GB generated and 257 GB rewritten, 256 files. The same 16 cores with
+30 GB of memory generate and rewrite it in 65 minutes, about half of it
+each, and upload it in 6; the build peaks at 28 GB of memory and 1.3 TB of
+disk (the DuckDB database dsdgen fills, the generated files, and pivot's
+tables before and after compaction).
+
 Every file is sorted by the key, but main's `COMPACT FINAL` does not leave
 every table sorted across its files: at SF100, 5 of `store_sales`' 10 files
 and 4 of `catalog_sales`' 9 still overlap in their dates. They are the files
 that hold the rows whose date key is NULL (4.5% of `store_sales`; NULLs sort
 first). A range of dates still reads only its own row groups of each file,
-and the measurements below are of this layout.
+and the measurements below are of this layout. SF1000 is laid out the same
+way: 44 of `store_sales`' 99 files and 31 of `catalog_sales`' 79 hold such
+rows.
 
 ## Sort order
 
@@ -178,3 +187,9 @@ at SF1 all 59 that run match. The other 41, by what stops them:
 The non-nullable error depends on the data and its layout: q20 and q66 fail
 with it at SF1, q40, q66 and q76 at SF100, and q29 only in this suite's
 order, not when the item is sorted before the ticket number.
+
+At SF1000 a c8gn.4xlarge (16 cores, 30 GB) loads the tables from the bucket
+in 8 s and main 6e66ab85 runs 51 of the 58, each once from a cold start
+over S3, in 209 s between them. q04, q11, q65, q75, q78 and q85 stop with
+`evict: still no evictable memory`: they need more working memory than the
+machine's buffer pool holds. q25 fails with the non-nullable error.
